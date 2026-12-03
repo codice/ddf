@@ -68,6 +68,15 @@
                                 <image>
                                     <name>docker.io/codice/ddf-solr:${project.version}</name>
                                     <build>
+                                        <!-- buildx: the install phase builds and loads only the
+                                          native platform; the deploy phase (push goal) builds and
+                                          pushes a manifest list for every platform below. -->
+                                        <buildx>
+                                            <platforms>
+                                                <platform>linux/amd64</platform>
+                                                <platform>linux/arm64</platform>
+                                            </platforms>
+                                        </buildx>
                                         <dockerFile>Dockerfile</dockerFile>
                                         <assembly>
                                             <descriptor>files.xml</descriptor>
