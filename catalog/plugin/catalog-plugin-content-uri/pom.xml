@@ -43,6 +43,9 @@
                         <Export-Package>
                         </Export-Package>
                         <Bundle-SymbolicName>${project.artifactId}</Bundle-SymbolicName>
+                        <Embed-Dependency>
+                            catalog-core-api-impl
+                        </Embed-Dependency>
                     </instructions>
                 </configuration>
             </plugin>
