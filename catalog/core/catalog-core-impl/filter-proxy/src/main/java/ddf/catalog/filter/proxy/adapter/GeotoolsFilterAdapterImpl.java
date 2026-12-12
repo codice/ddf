@@ -242,7 +242,11 @@ public class GeotoolsFilterAdapterImpl implements FilterAdapter, FilterVisitor, 
     List<Filter> childList = filter.getChildren();
 
     if (childList != null) {
+      List<Filter> flattened = new ArrayList<>();
       for (Filter child : childList) {
+        flattenAnd(child, flattened);
+      }
+      for (Filter child : flattened) {
         results.add(child.accept(this, delegate));
       }
       if (results.size() == 1) {
@@ -271,7 +275,11 @@ public class GeotoolsFilterAdapterImpl implements FilterAdapter, FilterVisitor, 
     List<Filter> childList = filter.getChildren();
 
     if (childList != null) {
+      List<Filter> flattened = new ArrayList<>();
       for (Filter child : childList) {
+        flattenOr(child, flattened);
+      }
+      for (Filter child : flattened) {
         results.add(child.accept(this, delegate));
       }
       if (!results.isEmpty()) {
@@ -280,6 +288,35 @@ public class GeotoolsFilterAdapterImpl implements FilterAdapter, FilterVisitor, 
     }
     // No children or the children returned 0 results
     throw new UnsupportedOperationException("No valid operands for And filter.");
+  }
+
+  // The CQL parser builds flat `a OR b OR c ...` as a left-deep chain of binary nodes. Flattening
+  // same-type nested nodes keeps the generated query string shallow; without this a 1000-clause OR
+  // becomes 1000 nested groups and overflows the stack in Solr's query parser.
+  private static void flattenAnd(Filter filter, List<Filter> flattened) {
+    if (filter instanceof And) {
+      List<Filter> children = ((And) filter).getChildren();
+      if (children != null && !children.isEmpty()) {
+        for (Filter child : children) {
+          flattenAnd(child, flattened);
+        }
+        return;
+      }
+    }
+    flattened.add(filter);
+  }
+
+  private static void flattenOr(Filter filter, List<Filter> flattened) {
+    if (filter instanceof Or) {
+      List<Filter> children = ((Or) filter).getChildren();
+      if (children != null && !children.isEmpty()) {
+        for (Filter child : children) {
+          flattenOr(child, flattened);
+        }
+        return;
+      }
+    }
+    flattened.add(filter);
   }
 
   @Override

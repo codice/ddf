@@ -125,7 +125,7 @@ public class FilterAdapterTest {
     assertFilterEquals("Test1=foo", FF.and(Arrays.asList(FF.and(Arrays.asList(filter1)))));
     assertFilterEquals("and(Test1=foo,Test2=bar)", FF.and(filter1, filter2));
     assertFilterEquals(
-        "and(Test1=foo,and(Test2=bar,Test3=baz))", FF.and(filter1, FF.and(filter2, filter3)));
+        "and(Test1=foo,Test2=bar,Test3=baz)", FF.and(filter1, FF.and(filter2, filter3)));
     assertFilterEquals(
         "and(Test1=foo,Test2=bar,Test3=baz)", FF.and(Arrays.asList(filter1, filter2, filter3)));
 
@@ -147,9 +147,42 @@ public class FilterAdapterTest {
     assertFilterEquals("or(Test1=foo)", FF.or(Arrays.asList(filter1)));
     assertFilterEquals("or(Test1=foo,Test2=bar)", FF.or(filter1, filter2));
     assertFilterEquals(
-        "or(Test1=foo,or(Test2=bar,Test3=baz))", FF.or(filter1, FF.or(filter2, filter3)));
+        "or(Test1=foo,Test2=bar,Test3=baz)", FF.or(filter1, FF.or(filter2, filter3)));
     assertFilterEquals(
         "or(Test1=foo,Test2=bar,Test3=baz)", FF.or(Arrays.asList(filter1, filter2, filter3)));
+  }
+
+  @Test
+  public void testDeepLogicalChainsAreFlattened() throws Exception {
+    // The CQL parser builds `a OR b OR c ...` as a left-deep chain of binary nodes; the adapter
+    // must flatten it into one group so downstream query strings stay shallow (deeply nested
+    // parens overflow the stack in Solr's query parser).
+    Filter orChain = FF.equals(FF.property("P0"), FF.literal("v0"));
+    Filter andChain = FF.equals(FF.property("P0"), FF.literal("v0"));
+    int operandCount = 2000;
+    for (int i = 1; i < operandCount; i++) {
+      Filter operand = FF.equals(FF.property("P" + i), FF.literal("v" + i));
+      orChain = FF.or(orChain, operand);
+      andChain = FF.and(andChain, FF.equals(FF.property("A" + i), FF.literal("w" + i)));
+    }
+
+    FilterAdapter fa = new GeotoolsFilterAdapterImpl();
+
+    String orText = fa.adapt(orChain, new FilterToTextDelegate());
+    assertThat(orText.startsWith("or("), is(true));
+    assertThat("no nested or() groups", orText.indexOf("or(", 1), is(-1));
+    assertThat(
+        "one operand per comma",
+        orText.chars().filter(c -> c == ',').count(),
+        is((long) operandCount - 1));
+
+    String andText = fa.adapt(andChain, new FilterToTextDelegate());
+    assertThat(andText.startsWith("and("), is(true));
+    assertThat("no nested and() groups", andText.indexOf("and(", 1), is(-1));
+    assertThat(
+        "one operand per comma",
+        andText.chars().filter(c -> c == ',').count(),
+        is((long) operandCount - 1));
   }
 
   @Test
