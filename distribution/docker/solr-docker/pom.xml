@@ -69,6 +69,9 @@
                                     <name>docker.io/codice/ddf-solr:${project.version}</name>
                                     <build>
                                         <dockerFile>Dockerfile</dockerFile>
+                                        <tags>
+                                            <tag>${solr.version}-${project.version}</tag>
+                                        </tags>
                                         <assembly>
                                             <descriptor>files.xml</descriptor>
                                         </assembly>
