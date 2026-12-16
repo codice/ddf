@@ -21,6 +21,9 @@ import static org.mockito.Mockito.when;
 
 import ddf.catalog.content.data.ContentItem;
 import ddf.catalog.data.Metacard;
+import ddf.catalog.data.impl.AttributeImpl;
+import ddf.catalog.data.impl.MetacardImpl;
+import ddf.catalog.operation.CreateRequest;
 import ddf.catalog.operation.UpdateRequest;
 import ddf.catalog.plugin.StopProcessingException;
 import java.net.URI;
@@ -57,6 +60,46 @@ public class ContentUriAccessPluginTest {
     existingMetacard = mock(Metacard.class);
     existingMetacards.put(ID_OR_URI, existingMetacard);
     contentUriAccessPlugin = new ContentUriAccessPlugin();
+  }
+
+  @Test
+  public void processPreCreateTrimsResourceUri() throws StopProcessingException {
+    MetacardImpl metacard = new MetacardImpl();
+    metacard.setAttribute(new AttributeImpl(Metacard.RESOURCE_URI, "  " + CONTENT_URI + "  "));
+
+    CreateRequest createRequest = mock(CreateRequest.class);
+    when(createRequest.getMetacards()).thenReturn(Collections.singletonList(metacard));
+
+    assertThat(contentUriAccessPlugin.processPreCreate(createRequest), is(createRequest));
+    assertThat(metacard.getAttribute(Metacard.RESOURCE_URI).getValue(), is(equalTo(CONTENT_URI)));
+  }
+
+  @Test(expected = StopProcessingException.class)
+  public void processPreCreateInvalidResourceUri() throws StopProcessingException {
+    MetacardImpl metacard = new MetacardImpl();
+    metacard.setAttribute(new AttributeImpl(Metacard.RESOURCE_URI, "https://invalid uri"));
+
+    CreateRequest createRequest = mock(CreateRequest.class);
+    when(createRequest.getMetacards()).thenReturn(Collections.singletonList(metacard));
+
+    contentUriAccessPlugin.processPreCreate(createRequest);
+  }
+
+  @Test
+  public void processPreUpdateTrimsResourceUriBeforeComparing()
+      throws StopProcessingException, URISyntaxException {
+    MetacardImpl updatedMetacard = new MetacardImpl();
+    updatedMetacard.setAttribute(
+        new AttributeImpl(Metacard.RESOURCE_URI, "  " + CONTENT_URI + "  "));
+    when(input.getUpdates())
+        .thenReturn(
+            Collections.singletonList(new HashMap.SimpleEntry<>(ID_OR_URI, updatedMetacard)));
+    when(existingMetacard.getResourceURI()).thenReturn(new URI(CONTENT_URI));
+
+    contentUriAccessPlugin.processPreUpdate(input, existingMetacards);
+
+    assertThat(
+        updatedMetacard.getAttribute(Metacard.RESOURCE_URI).getValue(), is(equalTo(CONTENT_URI)));
   }
 
   @Test
